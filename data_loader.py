@@ -10,21 +10,26 @@ class DataLoader:
         if not os.path.exists(self.data_dir):
             os.makedirs(self.data_dir)
 
-    def get_data(self, tickers: Union[str, List[str]], start_date: str, end_date: str) -> dict:
+    def get_data(self, targets: Union[str, List[str], List[dict]], start_date: str, end_date: str) -> dict:
         """
         단일 또는 여러 종목의 데이터를 가져옵니다.
         """
-        if isinstance(tickers, str):
-            tickers = [tickers]
+        if isinstance(targets, str):
+            targets = [{"name": targets, "ticker": targets}]
+        elif isinstance(targets, list) and len(targets) > 0 and isinstance(targets[0], str):
+            targets = [{"name": t, "ticker": t} for t in targets]
 
         data_feeds = {}
-        for ticker in tickers:
+        for target in targets:
+            name = target.get("name", target.get("ticker"))
+            ticker = target.get("ticker")
+            
             df = self._fetch_or_load(ticker, start_date, end_date)
             # pandas 데이터를 Backtrader 데이터 피드로 변환
             data = bt.feeds.PandasData(
                 dataname=df,
-                name=ticker, # 전략에서 data._name 으로 접근 가능
-                datetime=None, # index가 datetime임
+                name=name, # 전략에서 data._name 으로 접근 가능
+                datetime=-1, # -1은 인덱스를 datetime으로 사용함을 의미함
                 open=0,
                 high=1,
                 low=2,

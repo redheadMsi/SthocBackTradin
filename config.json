@@ -1,6 +1,16 @@
 {
-  "target": ["005930.KS"],
+  "targets": [
+    {"name": "삼성전자", "ticker": "005930.KS"},
+    {"name": "SK하이닉스", "ticker": "000660.KS"}
+  ],
   "start": "2020-01-01",
   "end": "2026-03-25",
-  "initial_cash": 1000000.0
+  "initial_cash": 1000000.0,
+  "strategy": {
+    "name": "SMACrossStrategy",
+    "params": {
+      "fast_period": 10,
+      "slow_period": 50
+    }
+  }
 }
