@@ -4,13 +4,41 @@ import pandas as pd
 import backtrader as bt
 from typing import List, Union
 
+class LiveDataFeed(bt.feed.DataBase):
+    """
+    실시간 라이브 트레이딩을 위한 DataFeed 클래스
+    실제 구현에서는 키움 OpenAPI의 실시간 데이터(웹소켓 등)를 수신하여
+    Backtrader의 큐에 데이터를 밀어넣는 역할을 합니다.
+    """
+    params = (
+        ('name', ''),
+        ('ticker', ''),
+    )
+
+    def __init__(self):
+        super(LiveDataFeed, self).__init__()
+        # TODO: 키움 API 실시간 데이터 구독 로직 연결
+
+    def start(self):
+        super(LiveDataFeed, self).start()
+        print(f"[LiveDataFeed] {self.p.name}({self.p.ticker}) 실시간 데이터 구독 시작")
+
+    def _load(self):
+        """
+        Backtrader 엔진이 다음 틱 데이터를 요청할 때 호출됨.
+        라이브 모드에서는 새로운 데이터가 올 때까지 대기(블로킹)하거나
+        비동기 큐에서 데이터를 가져와 self.lines에 채워넣어야 함.
+        """
+        # TODO: 실제 큐에서 데이터 폴링
+        return False  # False를 반환하면 데이터 끝을 의미 (임시)
+
 class DataLoader:
     def __init__(self, data_dir: str = "data"):
         self.data_dir = data_dir
         if not os.path.exists(self.data_dir):
             os.makedirs(self.data_dir)
 
-    def get_data(self, targets: Union[str, List[str], List[dict]], start_date: str, end_date: str) -> dict:
+    def get_data(self, targets: Union[str, List[str], List[dict]], start_date: str, end_date: str, live: bool = False) -> dict:
         """
         단일 또는 여러 종목의 데이터를 가져옵니다.
         """
@@ -24,19 +52,26 @@ class DataLoader:
             name = target.get("name", target.get("ticker"))
             ticker = target.get("ticker")
             
-            df = self._fetch_or_load(ticker, start_date, end_date)
-            # pandas 데이터를 Backtrader 데이터 피드로 변환
-            data = bt.feeds.PandasData(
-                dataname=df,
-                name=name, # 전략에서 data._name 으로 접근 가능
-                datetime=-1, # -1은 인덱스를 datetime으로 사용함을 의미함
-                open=0,
-                high=1,
-                low=2,
-                close=3,
-                volume=4,
-                openinterest=-1 # 미결제약정 없음
-            )
+            if live:
+                # 라이브 데이터 피드 생성
+                data = LiveDataFeed(
+                    name=name,
+                    ticker=ticker
+                )
+            else:
+                df = self._fetch_or_load(ticker, start_date, end_date)
+                # pandas 데이터를 Backtrader 데이터 피드로 변환
+                data = bt.feeds.PandasData(
+                    dataname=df,
+                    name=name, # 전략에서 data._name 으로 접근 가능
+                    datetime=-1, # -1은 인덱스를 datetime으로 사용함을 의미함
+                    open=0,
+                    high=1,
+                    low=2,
+                    close=3,
+                    volume=4,
+                    openinterest=-1 # 미결제약정 없음
+                )
             data_feeds[ticker] = data
             
         return data_feeds

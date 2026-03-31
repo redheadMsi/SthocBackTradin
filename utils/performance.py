@@ -1,5 +1,5 @@
 import backtrader as bt
-from tabulate import tabulate # 이쁘게 출력하기 위한 라이브러리. 아직 설치 안됨
+from tabulate import tabulate
 from typing import Dict, Any
 
 class PerformanceAnalyzer:
@@ -43,7 +43,7 @@ class PerformanceAnalyzer:
         
         # 표 형태로 깔끔하게 출력
         print("\n" + "="*50)
-        print(f"💰 백테스트 성과 요약 리포트 (초기자본: {initial_value:,.2f})")
+        print(f"[ 백테스트 성과 요약 리포트 (초기자본: {initial_value:,.2f}) ]")
         print("="*50)
         
         table = [

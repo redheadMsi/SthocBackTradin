@@ -1,29 +1,37 @@
 import os
 import json
 import matplotlib
+import argparse
 
 import backtrader as bt
 from data_loader import DataLoader
 from strategies import STRATEGY_REGISTRY
 from analyzers.trade_exporter import TradeLogExporter
 from utils.performance import PerformanceAnalyzer
+from brokers.kiwoom_broker import KiwoomBroker
 
-def run_backtest(targets, start_date, end_date, initial_cash=100000.0, strategy_config=None, optimize=False):
+def run_backtest(targets, start_date, end_date, initial_cash=100000.0, strategy_config=None, optimize=False, live=False):
     # 백트레이더 엔진(Cerebro) 초기화
     cerebro = bt.Cerebro(stdstats=False) # 기본 통계(broker, trade, buy/sell)를 제거하고 커스텀으로 설정
     cerebro.addobserver(bt.observers.Broker)
     cerebro.addobserver(bt.observers.Trades)
     cerebro.addobserver(bt.observers.BuySell)
 
-    # 1. 데이터 로드 및 피드 추가
+    # 1. 브로커 설정 (라이브 vs 백테스트)
+    if live:
+        print("\n[!!! 주의 !!!] 라이브 트레이딩 모드로 시작합니다. 실제 계좌와 연결됩니다.")
+        # TODO: config.json 에서 API 키 등을 읽어오도록 수정 필요
+        broker = KiwoomBroker(api_key="YOUR_API_KEY", api_secret="YOUR_SECRET", account_no="12345678", cash=initial_cash)
+        cerebro.setbroker(broker)
+    else:
+        cerebro.broker.setcash(initial_cash)
+        cerebro.broker.setcommission(commission=0.001)  # 수수료율 0.1%
+
+    # 2. 데이터 로드 및 피드 추가
     loader = DataLoader()
-    data_feeds = loader.get_data(targets, start_date, end_date)
+    data_feeds = loader.get_data(targets, start_date, end_date, live=live)
     for ticker, data in data_feeds.items():
         cerebro.adddata(data)
-
-    # 2. 브로커 설정 (초기 자본금, 수수료)
-    cerebro.broker.setcash(initial_cash)
-    cerebro.broker.setcommission(commission=0.001)  # 수수료율 0.1%
 
     # 3. 전략 설정 및 분석기(Analyzer) 추가
     strategy_name = strategy_config.get("name", "SMACrossStrategy") if strategy_config else "SMACrossStrategy"
@@ -65,14 +73,27 @@ def run_backtest(targets, start_date, end_date, initial_cash=100000.0, strategy_
         
         print(f"[단일 백테스트 종료 - 최종 자산: {cerebro.broker.getvalue():,.2f}]")
         
-        # 4. 성과 분석 리포트 출력
-        PerformanceAnalyzer.print_report(strat, initial_cash)
-        
+        # 4. 성과 분석 리포트 출력 (백테스트 시에만)
+        if not live:
+            PerformanceAnalyzer.print_report(strat, initial_cash)
+            
         # 5. 차트 시각화
         print("\n[차트를 생성합니다...]")
+        
+        # 폰트 깨짐 방지를 위한 폰트 설정 (Windows 기준)
+        if os.name == 'nt':
+            matplotlib.rc('font', family='Malgun Gothic')
+        elif os.name == 'posix':
+            matplotlib.rc('font', family='AppleGothic')
+        matplotlib.rcParams['axes.unicode_minus'] = False
+            
         cerebro.plot(style='candlestick', volume=False)
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="백테스트 및 라이브 트레이딩 엔진")
+    parser.add_argument("--live", action="store_true", help="라이브 트레이딩 모드 활성화")
+    args = parser.parse_args()
+
     # 기본값
     TARGET_TICKERS = [{"name": "AAPL", "ticker": "AAPL"}]
     START_DATE = "2020-01-01"
@@ -102,8 +123,8 @@ if __name__ == "__main__":
     else:
         print(f"[{config_file} 파일이 없습니다. 기본값을 사용합니다.]")
     
-    # 1. 일반 백테스트 실행 및 차트 출력
-    run_backtest(TARGET_TICKERS, START_DATE, END_DATE, initial_cash=INITIAL_CASH, strategy_config=STRATEGY_CONFIG, optimize=False)
+    # 1. 일반 백테스트/라이브 실행
+    run_backtest(TARGET_TICKERS, START_DATE, END_DATE, initial_cash=INITIAL_CASH, strategy_config=STRATEGY_CONFIG, optimize=False, live=args.live)
     
     # 2. 최적화 테스트 (주석 해제 시 실행 가능)
     # run_backtest(TARGET_TICKERS, START_DATE, END_DATE, initial_cash=INITIAL_CASH, strategy_config=STRATEGY_CONFIG, optimize=True)
